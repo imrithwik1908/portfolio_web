@@ -1,5 +1,5 @@
-// "Rithwik", set in Geist Mono, one span per letter so the opening can type it key by key. The
-// hero shows it still; the opening types the very same spans and lands on them exactly.
+// "Rithwik", in the heading's own italic, one span per letter so the opening can write in "ithwik"
+// after the R. The hero shows it still; the opening lands on these very letters.
 
 export const NAME = "Rithwik"
 
