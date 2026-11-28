@@ -288,11 +288,11 @@ export function tempeNow() {
 // slightly toward the pointer. A few twinkle, a shooting star crosses now and then, and the stars
 // nearest the pointer join into a faint constellation. Clicks on empty space plant stars of your
 // own (see ripple.tsx): clicks close together in time and place join up into a constellation, and
-// one of five stars or more gets a name. They fade after a while. One canvas, paused when the tab
+// one of five stars or more gets a name. Each fades within a second or two, so the page stays clear. One canvas, paused when the tab
 // is hidden.
 const NAMES = ["The Gradient", "Backprop Minor", "The Attention Head", "Overfit Major", "The Loss Curve", "Dropout", "The Learning Rate", "Softmax", "The Validation Set", "Big Batch"]
-const LIVE = 12000 // a planted constellation, from its last star to gone
-const JOIN = 6000 // a click this soon after the last one, and near it, joins the same constellation
+const LIVE = 1800 // a planted constellation, from its last star to gone (the last second a fade)
+const JOIN = 1800 // a click this soon after the last one, and near it, joins the same constellation
 type Planted = { pts: { x: number; y: number; born: number }[]; name: string; last: number }
 
 function Stars() {
@@ -408,7 +408,7 @@ function Stars() {
       const now = performance.now()
       skies = skies.filter((k) => now - k.last < LIVE)
       for (const k of skies) {
-        const life = Math.min(1, (LIVE - (now - k.last)) / 2500)
+        const life = Math.min(1, (LIVE - (now - k.last)) / 1000)
         ctx.lineWidth = 0.9
         for (let i = 1; i < k.pts.length; i++) {
           const a = k.pts[i - 1], b = k.pts[i]
