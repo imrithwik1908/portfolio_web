@@ -600,6 +600,13 @@ a:hover > .xp-arrow.is-left { transform: translateX(-4px); }
 [data-closer="true"] .xp-section, [data-closer="true"] .xp-hero { outline: 1px dashed rgba(var(--xp-lamp-rgb), 0.12); outline-offset: -1px; }
 .xp-nav-eye { display: grid; width: 38px; height: 34px; place-items: center; border: 0; border-radius: 999px; color: var(--xp-ink-2); background: none; cursor: pointer; transition: color 250ms ease, background-color 250ms ease; }
 .xp-nav-eye:hover { color: var(--xp-ink); background: var(--xp-tint); }
+.xp-nav-sound { display: grid; width: 34px; height: 34px; place-items: center; border: 0; border-radius: 999px; color: var(--xp-ink-2); background: none; cursor: pointer; transition: color 250ms ease, background-color 250ms ease; }
+.xp-nav-sound:hover { color: var(--xp-ink); background: var(--xp-tint); }
+.xp-nav-sound-mute { opacity: 0; transition: opacity 200ms ease; }
+.xp-nav-sound-wave { transition: opacity 200ms ease; }
+.xp-nav-sound.is-off { color: var(--xp-muted); }
+.xp-nav-sound.is-off .xp-nav-sound-wave { opacity: 0; }
+.xp-nav-sound.is-off .xp-nav-sound-mute { opacity: 1; }
 .xp-nav-eye.is-on { color: #1a1917; background: var(--xp-lamp); }
 
 /* ---------- Card: how it works ---------- */
@@ -1155,7 +1162,7 @@ body, .xp-hero h1 .xp-name, .xp-nav-eye, .xp-caret { transition: color 500ms eas
   .xp-nav { gap: 0; padding: 4px; font-size: 0.8rem; max-width: calc(100vw - 16px); }
   .xp-nav-home { margin-right: 2px; }
   .xp-nav-links a { padding: 8px 7px; }
-  .xp-swatch { display: none; }
+  .xp-swatch, .xp-nav-sound { display: none; }
   .xp-nav-eye { width: 34px; }
 }
 
@@ -1993,14 +2000,14 @@ html.has-brief { overflow: hidden; }
 
 
 /* The opening: my name, handwritten, then dissolved into the heading. */
-html.is-intro { overflow: hidden; scrollbar-gutter: stable; }
+/* No overflow:hidden during the intro: hiding the scrollbar changes the page width, so the heading would be measured at a different size. Any scroll skips the intro instead. */
 html.is-intro .xp-hero *, html.is-intro .xp-nav, html.is-intro .xp-nav * { animation-play-state: paused !important; }
 html.intro-done .xp-hero h1 { animation: none; }
 .xp-hero h1 .xp-name { background: none; transition: opacity 250ms ease; }
 .xp-hero h1 .xp-name:hover { animation: none; }
 /* The name is my handwriting: the baseline of the strokes sits on the heading's baseline. */
-.xp-name-sig { display: inline-block; width: 3.65em; height: 1.16em; margin: -0.4em -0.24em 0 0.08em; vertical-align: -0.255em; overflow: visible; }
-.xp-name-sig path { fill: none; stroke: var(--xp-lamp); stroke-width: 8.5; stroke-linecap: round; stroke-linejoin: round; }
+.xp-name-sig { display: inline-block; width: 3.195em; height: 0.824em; margin: 0 -0.06em 0 0.04em; vertical-align: -0.03em; overflow: visible; }
+.xp-name-sig path { fill: none; stroke: var(--xp-lamp); stroke-width: 10; stroke-linecap: round; stroke-linejoin: round; }
 .xp-name-sig circle { fill: var(--xp-lamp); }
 html.is-writing .xp-hero h1 .xp-name { opacity: 0; }
 .xp-write { position: fixed; inset: 0; z-index: 200; pointer-events: none; }
@@ -2011,7 +2018,7 @@ html[data-intro="off"] .xp-write { display: none; }
 .xp-write-hand.is-go { animation: xp-write-glide var(--glide) var(--glide-at) cubic-bezier(0.45, 0, 0.25, 1) forwards; }
 @keyframes xp-write-glide { from { transform: var(--from); } to { transform: none; } }
 .xp-write-sig { display: block; width: 100%; height: 100%; overflow: visible; }
-.xp-write-sig path { fill: none; stroke: var(--xp-lamp); stroke-width: 8.5; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1 1; stroke-dashoffset: 1; }
+.xp-write-sig path { fill: none; stroke: var(--xp-lamp); stroke-width: 10; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1 1; stroke-dashoffset: 1; }
 .xp-write-sig circle { fill: var(--xp-lamp); transform-box: fill-box; transform-origin: 50% 50%; transform: scale(0); }
 .xp-write-hand.is-go path { animation: xp-write-pen var(--dur) var(--at) cubic-bezier(0.37, 0, 0.63, 1) forwards; }
 .xp-write-hand.is-go circle { animation: xp-write-dot var(--dur) var(--at) cubic-bezier(0.3, 1.6, 0.5, 1) forwards; }
@@ -2052,3 +2059,5 @@ html:not(.is-writing) .xp-write-hand { opacity: 0; }
 @media (max-width: 760px) { .xp-say-line { font-size: 1.7rem; } .xp-say-nav ol button { padding: 5px 10px; font-size: 0.68rem; } }
 @media (prefers-reduced-motion: reduce) { .xp-say-w, .xp-say-line.is-on .xp-say-pick { animation: none; } }
 @media (max-width: 760px) { .xp-reveal-row { flex-wrap: wrap; } .xp-reveal-gpa { flex: 1 1 100%; min-width: 0; max-width: 100%; } .xp-reveal-gpa small { white-space: normal; line-height: 1.5; } }
+
+.xp-nowrap { white-space: nowrap; }

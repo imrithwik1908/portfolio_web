@@ -1,7 +1,8 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
-import { MARKS, Signature } from "@/components/xp/signature"
+import { MARKS, R_MARKS, Signature } from "@/components/xp/signature"
+import { chalkboard } from "@/components/xp/sound"
 
 // The opening: my name, handwritten. About four and a half seconds, silent.
 //
@@ -25,7 +26,24 @@ const SETTLE = 250 // the handover to the heading's signature
 
 type Box = { left: number; top: number; width: number; height: number; from: string }
 
+// Mounted once in the layout. "Watch the intro again" (in the command menu) asks for a fresh run
+// in place, without reloading, so the click that asked for it also lets the chalk be heard.
 export function Intro() {
+  const [run, setRun] = useState(0)
+  useEffect(() => {
+    const again = () => {
+      const html = document.documentElement
+      delete html.dataset.intro
+      html.classList.add("is-intro")
+      setRun((v) => v + 1)
+    }
+    window.addEventListener("xp:replay", again)
+    return () => window.removeEventListener("xp:replay", again)
+  }, [])
+  return <Run key={run} />
+}
+
+function Run() {
   const [phase, setPhase] = useState<"play" | "leave" | "gone">("play")
   const [box, setBox] = useState<Box | null>(null)
   const marks = useRef<(SVGPathElement | SVGCircleElement | null)[]>([])
@@ -33,6 +51,7 @@ export function Intro() {
   const root = useRef<HTMLDivElement>(null)
   const done = useRef(false)
   const endRef = useRef<(fast: boolean) => void>(() => {})
+  const chalk = useRef<ReturnType<typeof chalkboard>>(null)
 
   useEffect(() => {
     const html = document.documentElement
@@ -51,7 +70,7 @@ export function Intro() {
       if (done.current) return
       done.current = true
       html.classList.remove("is-intro", "is-writing")
-      if (fast) root.current?.classList.add("is-skip")
+      if (fast) { root.current?.classList.add("is-skip"); chalk.current?.stop() }
       setPhase("leave")
       timer = window.setTimeout(() => setPhase("gone"), fast ? 500 : SETTLE + 60)
     }
@@ -81,6 +100,7 @@ export function Intro() {
       window.removeEventListener("wheel", skip)
       window.removeEventListener("touchmove", skip)
       html.classList.remove("is-intro", "is-writing")
+      chalk.current?.stop()
     }
   }, [])
 
@@ -89,18 +109,23 @@ export function Intro() {
   useEffect(() => {
     if (!box || !wrap.current) return
     const len = marks.current.map((m) => (m instanceof SVGPathElement ? m.getTotalLength() : 0))
-    const rLen = len[0] + len[1]
-    const restMarks = MARKS.slice(2)
-    const restLen = len.slice(2).reduce((a, b) => a + b, 0)
+    const rLen = len.slice(0, R_MARKS).reduce((a, b) => a + b, 0)
+    const restMarks = MARKS.slice(R_MARKS)
+    const restLen = len.slice(R_MARKS).reduce((a, b) => a + b, 0)
     const dots = restMarks.filter((m) => "dot" in m).length
     const restWriting = REST_MS - LIFT * (restMarks.length - 1) - DOT_MS * dots
     let t = START, glideAt = 0
+    const hold = Number(new URLSearchParams(window.location.search).get("intro-at"))
+    const sfx = hold > 0 ? null : chalkboard()
+    chalk.current = sfx
     marks.current.forEach((m, i) => {
       if (!m) return
-      const ms = "dot" in MARKS[i] ? DOT_MS : i < 2 ? (len[i] / rLen) * (R_MS - LIFT) : (len[i] / restLen) * restWriting
-      if (i === 2) glideAt = t
+      const ms = "dot" in MARKS[i] ? DOT_MS : i < R_MARKS ? (len[i] / rLen) * (R_MS - LIFT * (R_MARKS - 1)) : (len[i] / restLen) * restWriting
+      if (i === R_MARKS) glideAt = t
       m.style.setProperty("--at", `${Math.round(t)}ms`)
       m.style.setProperty("--dur", `${Math.max(90, Math.round(ms))}ms`)
+      if ("dot" in MARKS[i]) sfx?.dot(t)
+      else sfx?.stroke(t, Math.max(90, ms))
       t += ms + LIFT
     })
     const finish = t - LIFT
@@ -109,7 +134,6 @@ export function Intro() {
     el.style.setProperty("--glide", `${Math.round(finish - glideAt)}ms`)
     el.classList.add("is-go")
 
-    const hold = Number(new URLSearchParams(window.location.search).get("intro-at"))
     if (hold > 0) {
       requestAnimationFrame(() => {
         root.current?.querySelectorAll<HTMLElement | SVGElement>("*").forEach((n) => n.getAnimations().forEach((a) => { a.pause(); a.currentTime = hold }))

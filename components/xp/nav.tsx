@@ -8,6 +8,7 @@ import { CommandButton } from "@/components/xp/command"
 import { CopyEmail } from "@/components/xp/copy-email"
 import { useGlider } from "@/components/xp/use-glider"
 import { PALETTES } from "@/components/xp/palette"
+import { setSound, soundOn } from "@/components/xp/sound"
 
 const watched = ["work", "research", "path", "education", "toolkit", "about", "contact"]
 
@@ -22,6 +23,27 @@ const sections = [
 // The R, written in the three languages of the X-MuTeST research. Rest the pointer on it
 // (or keep focus on it) and it slowly turns through English, Telugu and Hindi.
 const scripts = ["R", "ర", "र"]
+
+// Sound on or off (clicks, and chalk in the intro). Remembered; also in the command menu.
+function SoundToggle() {
+  const [on, setOn] = useState(true)
+  useEffect(() => {
+    setOn(soundOn())
+    const sync = (e: Event) => setOn((e as CustomEvent<boolean>).detail)
+    window.addEventListener("xp:sound", sync)
+    return () => window.removeEventListener("xp:sound", sync)
+  }, [])
+  return (
+    <button type="button" className={`xp-nav-sound ${on ? "" : "is-off"}`} aria-pressed={on} onClick={() => setSound(!on)} title={on ? "Sound on" : "Sound off"}>
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M4 9.5h3.2L12 5.5v13l-4.8-4H4z" />
+        <path className="xp-nav-sound-wave" d="M15.5 9.2a4 4 0 0 1 0 5.6M18 6.8a7.5 7.5 0 0 1 0 10.4" />
+        <path className="xp-nav-sound-mute" d="M16 9.5l5 5M21 9.5l-5 5" />
+      </svg>
+      <span className="sr-only">Sound</span>
+    </button>
+  )
+}
 
 function Monogram() {
   const [i, setI] = useState(0)
@@ -110,6 +132,7 @@ export function XpNav() {
       <CopyEmail className="xp-nav-copy" />
       <CommandButton />
       <Swatch />
+      <SoundToggle />
       <button type="button" className={`xp-nav-eye ${closer ? "is-on" : ""}`} aria-pressed={closer} onClick={toggleCloser} title="Look closer (X)">
         <span className="xp-eye" aria-hidden="true" /><span className="sr-only">Look closer: show how each part was built</span>
       </button>

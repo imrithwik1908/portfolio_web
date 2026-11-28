@@ -1,18 +1,25 @@
 "use client"
 
 import { useEffect } from "react"
+import { drop, tick, unlock } from "@/components/xp/sound"
 
 // A click on empty space leaves a small trace: a faint ring widening out, and a few specks of
 // starlight drifting off and going out. Nothing on links, buttons, text, images or anything else
-// that does or says something; never with reduced motion.
+// that does or says something; never with reduced motion. Each click also makes its small sound
+// (see sound.ts): a tick on things that act, a soft drop on empty space.
+const ACTS = "a, button, [role=button], summary, select, label, input[type=checkbox], input[type=radio]"
 const BUSY = "a, button, input, textarea, select, label, summary, [role=button], [tabindex], p, h1, h2, h3, h4, li, dt, dd, blockquote, figure, img, svg, canvas:not(.xp-stars), pre, code, .pc, .xp-cmd, .xp-write, [data-no-ripple]"
 
 export function Ripple() {
   useEffect(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches
     const onDown = (e: PointerEvent) => {
-      if (e.button !== 0 || !(e.target instanceof Element) || e.target.closest(BUSY)) return
-      if (window.getSelection()?.toString()) return
+      unlock()
+      if (e.button !== 0 || !(e.target instanceof Element)) return
+      if (e.target.closest(ACTS)) { tick(); return }
+      if (e.target.closest(BUSY) || window.getSelection()?.toString()) return
+      drop()
+      if (still) return
       const at = document.createElement("span")
       at.className = "xp-ripple"
       at.style.left = `${e.clientX}px`
@@ -29,8 +36,9 @@ export function Ripple() {
       document.body.appendChild(at)
       window.setTimeout(() => at.remove(), 1100)
     }
-    window.addEventListener("pointerdown", onDown)
-    return () => window.removeEventListener("pointerdown", onDown)
+    window.addEventListener("pointerdown", onDown, true)
+    window.addEventListener("keydown", unlock, true)
+    return () => { window.removeEventListener("pointerdown", onDown, true); window.removeEventListener("keydown", unlock, true) }
   }, [])
   return null
 }
