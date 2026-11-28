@@ -77,18 +77,47 @@ export function drop() {
 }
 
 // Chalk for the opening. Returns a handle that fades everything out at once (for a skip), or null
-// when sound can't play. Strokes and dots are given in milliseconds from now.
+// when sound can't play. Times are in milliseconds from now.
 export function chalkboard() {
   const c = live()
   if (!c) return null
   const out = c.createGain()
   out.connect(c.destination)
   const base = c.currentTime
+  const at = (ms: number) => base + ms / 1000
 
-  // One stroke: band-passed noise whose loudness jitters every few milliseconds, which is what
-  // makes noise sound like grit dragged across a board rather than a hiss.
+  // The pen dragging through the joined word: one continuous scratch that follows the pen's speed
+  // (0 to 1, sampled every few milliseconds), louder and brighter when it's fast and almost silent
+  // where it slows into a turn, with a little jitter at every sample so it's grit, not hiss.
+  const line = (pts: { at: number; v: number }[]) => {
+    if (pts.length < 2) return
+    const t0 = at(pts[0].at), t1 = at(pts[pts.length - 1].at)
+    const src = c.createBufferSource()
+    src.buffer = noise(c)
+    src.loop = true
+    const band = c.createBiquadFilter()
+    band.type = "bandpass"
+    band.Q.value = 1.1
+    const low = c.createBiquadFilter()
+    low.type = "highpass"
+    low.frequency.value = 600
+    const g = c.createGain()
+    g.gain.setValueAtTime(0.0001, t0)
+    band.frequency.setValueAtTime(1600, t0)
+    for (const p of pts) {
+      const t = at(p.at), j = 0.65 + Math.random() * 0.7
+      g.gain.linearRampToValueAtTime((0.004 + 0.06 * p.v) * j, t)
+      band.frequency.linearRampToValueAtTime(1400 + 2600 * p.v + Math.random() * 350, t)
+    }
+    g.gain.linearRampToValueAtTime(0.0001, t1 + 0.05)
+    src.connect(band).connect(low).connect(g).connect(out)
+    src.start(t0, Math.random())
+    src.stop(t1 + 0.1)
+  }
+
+  // A short scratch: a corner, or the t's cross.
   const stroke = (atMs: number, durMs: number) => {
-    const t = base + atMs / 1000, d = Math.max(0.06, durMs / 1000)
+    const t = at(atMs), d = Math.max(0.025, durMs / 1000)
     const src = c.createBufferSource()
     src.buffer = noise(c)
     src.playbackRate.value = 0.85 + Math.random() * 0.3
@@ -101,9 +130,8 @@ export function chalkboard() {
     low.frequency.value = 700
     const g = c.createGain()
     g.gain.setValueAtTime(0.0001, t)
-    g.gain.exponentialRampToValueAtTime(0.05, t + 0.02)
+    g.gain.exponentialRampToValueAtTime(0.05, t + Math.min(0.02, d / 3))
     for (let s = t + 0.03; s < t + d - 0.03; s += 0.018 + Math.random() * 0.02) g.gain.linearRampToValueAtTime(0.022 + Math.random() * 0.04, s)
-    g.gain.linearRampToValueAtTime(0.03, t + d - 0.02)
     g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.04)
     src.connect(band).connect(low).connect(g).connect(out)
     src.start(t, Math.random() * 1.5)
@@ -112,7 +140,7 @@ export function chalkboard() {
 
   // A dot: chalk tapped on, a tiny knock and a crumb of grit.
   const dot = (atMs: number) => {
-    const t = base + atMs / 1000
+    const t = at(atMs)
     const o = c.createOscillator(), og = c.createGain()
     o.type = "sine"
     o.frequency.setValueAtTime(190, t)
@@ -123,12 +151,45 @@ export function chalkboard() {
     o.connect(og).connect(out)
     o.start(t)
     o.stop(t + 0.1)
-    stroke(atMs, 45)
+    stroke(atMs, 40)
+  }
+
+  // The camera's move down into the page: air rising and falling, then a soft, low settle.
+  const whoosh = (atMs: number, durMs: number) => {
+    const t = at(atMs), d = durMs / 1000
+    const src = c.createBufferSource()
+    src.buffer = noise(c)
+    src.loop = true
+    const lp = c.createBiquadFilter()
+    lp.type = "lowpass"
+    lp.Q.value = 0.8
+    lp.frequency.setValueAtTime(260, t)
+    lp.frequency.exponentialRampToValueAtTime(1500, t + d * 0.45)
+    lp.frequency.exponentialRampToValueAtTime(240, t + d)
+    const g = c.createGain()
+    g.gain.setValueAtTime(0.0001, t)
+    g.gain.exponentialRampToValueAtTime(0.05, t + d * 0.45)
+    g.gain.exponentialRampToValueAtTime(0.0001, t + d)
+    src.connect(lp).connect(g).connect(out)
+    src.start(t)
+    src.stop(t + d + 0.05)
+    const o = c.createOscillator(), og = c.createGain()
+    o.type = "sine"
+    o.frequency.setValueAtTime(150, t + d - 0.04)
+    o.frequency.exponentialRampToValueAtTime(95, t + d + 0.25)
+    og.gain.setValueAtTime(0.0001, t + d - 0.04)
+    og.gain.exponentialRampToValueAtTime(0.03, t + d)
+    og.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.35)
+    o.connect(og).connect(out)
+    o.start(t + d - 0.04)
+    o.stop(t + d + 0.4)
   }
 
   return {
+    line,
     stroke,
     dot,
+    whoosh,
     stop: () => {
       const t = c.currentTime
       out.gain.setValueAtTime(out.gain.value, t)
