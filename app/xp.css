@@ -2014,6 +2014,7 @@ html.is-writing .xp-hero h1 .xp-name { opacity: 0; }
 html[data-intro="off"] .xp-write { display: none; }
 .xp-write-hand { position: absolute; z-index: 1; transform-origin: 0 0; white-space: nowrap; line-height: normal; color: var(--xp-lamp); will-change: transform; transition: opacity 650ms ease; }
 html:not(.is-writing) .xp-write-hand { opacity: 0 !important; }
+.xp-write-hand .xp-name-type > span { opacity: 0; } /* nothing shows until the clock says so */
 .xp-write.is-skip .xp-write-hand { transition-duration: 300ms; }
 .xp-write.is-skip::before { transition-duration: 450ms; transition-delay: 0ms; }
 

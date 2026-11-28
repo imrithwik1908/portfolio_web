@@ -4,21 +4,20 @@ import { useEffect, useRef, useState } from "react"
 import { TypedName } from "@/components/xp/typed-name"
 import { ink } from "@/components/xp/sound"
 
-// The opening, kept quiet: an R in the dark, in the heading's own italic. After a breath it moves
-// down to its place in "Hi, I'm Rithwik", and "ithwik" is written in after it, a letter at a time,
-// on the way. It lands exactly on the heading's own letters while the dark lifts. About three
-// seconds.
+// The opening, kept quiet: an R in the dark, in the heading's own italic. Almost at once it starts
+// moving down to its place in "Hi, I'm Rithwik", and "ithwik" is typed in after it a letter at a
+// time over the same move, so the k arrives as the word lands, exactly on the heading's own
+// letters, while the dark lifts. About two and a half seconds.
 //
 // Computed from one clock, so any moment can be drawn on its own: ?intro-at=<ms> holds that
 // moment, for tuning. Once per visit, homepage only. Any key, click or scroll finishes it at once;
 // never shown with reduced motion (the inline script in the layout decides before the first paint).
 
-const FADE = 450 // the R appearing
-const MOVE_AT = 1100 // the R starts towards the heading
-const MOVE_MS = 1600
-const FIRST = 200 // after the move starts, the first of "ithwik"
-const EACH = 160 // between letters
-const LETTER = 260 // one letter fading in
+const FADE = 350 // the R appearing
+const MOVE_AT = 450 // the R starts towards the heading, and the typing starts with it
+const MOVE_MS = 1900
+const LETTER = 220 // one letter fading in
+const EACH = (MOVE_MS - LETTER - 120) / 5 // "ithwik" spread over the move, the k landing with it
 const SETTLE = 250 // the handover to the heading's letters
 
 type Box = { left: number; top: number; font: React.CSSProperties }
@@ -126,7 +125,7 @@ function Run() {
     const C = { x: W / 2, y: H * 0.46 }
     const rest = { x: C.x - handLeft, y: C.y - handTop }
 
-    const at = L.map((_, i) => (i === 0 ? 0 : MOVE_AT + FIRST + (i - 1) * EACH))
+    const at = L.map((_, i) => (i === 0 ? 0 : MOVE_AT + (i - 1) * EACH))
     const end = Math.max(MOVE_AT + MOVE_MS, at[at.length - 1] + LETTER)
 
     const hold = Number(new URLSearchParams(window.location.search).get("intro-at"))

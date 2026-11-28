@@ -286,7 +286,15 @@ export function tempeNow() {
 
 // Deep space: three layers of stars drifting at different speeds, sliding as you scroll and leaning
 // slightly toward the pointer. A few twinkle, a shooting star crosses now and then, and the stars
-// nearest the pointer join into a faint constellation. One canvas, paused when the tab is hidden.
+// nearest the pointer join into a faint constellation. Clicks on empty space plant stars of your
+// own (see ripple.tsx): clicks close together in time and place join up into a constellation, and
+// one of five stars or more gets a name. They fade after a while. One canvas, paused when the tab
+// is hidden.
+const NAMES = ["The Gradient", "Backprop Minor", "The Attention Head", "Overfit Major", "The Loss Curve", "Dropout", "The Learning Rate", "Softmax", "The Validation Set", "Big Batch"]
+const LIVE = 12000 // a planted constellation, from its last star to gone
+const JOIN = 6000 // a click this soon after the last one, and near it, joins the same constellation
+type Planted = { pts: { x: number; y: number; born: number }[]; name: string; last: number }
+
 function Stars() {
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
@@ -334,6 +342,23 @@ function Stars() {
       })
     }
     window.addEventListener("xp-intro-stars", onIntroStars)
+    let skies: Planted[] = []
+    let named = 0
+    const serif = getComputedStyle(document.body).getPropertyValue("--font-instrument-serif").trim() || "Georgia"
+    const onPlant = (e: Event) => {
+      const { x, y } = (e as CustomEvent<{ x: number; y: number }>).detail
+      const now = performance.now()
+      const cur = skies[skies.length - 1]
+      const tip = cur?.pts[cur.pts.length - 1]
+      if (cur && tip && now - cur.last < JOIN && Math.hypot(x - tip.x, y - tip.y) < Math.max(360, w * 0.3) && cur.pts.length < 9) {
+        cur.pts.push({ x, y, born: now }); cur.last = now
+        if (cur.pts.length === 5 && !cur.name) cur.name = NAMES[named++ % NAMES.length]
+      } else {
+        skies.push({ pts: [{ x, y, born: now }], name: "", last: now })
+        if (skies.length > 4) skies.shift()
+      }
+    }
+    window.addEventListener("xp-plant", onPlant)
     const draw = () => {
       frame = requestAnimationFrame(draw)
       if (document.hidden) return
@@ -378,6 +403,35 @@ function Stars() {
           ctx.beginPath(); ctx.moveTo(close[i].px, close[i].py); ctx.lineTo(best.px, best.py); ctx.stroke()
         }
       }
+      // Constellations planted by clicks: each star flares and settles, each line draws itself
+      // from the star before, and a name fades in under a big enough one.
+      const now = performance.now()
+      skies = skies.filter((k) => now - k.last < LIVE)
+      for (const k of skies) {
+        const life = Math.min(1, (LIVE - (now - k.last)) / 2500)
+        ctx.lineWidth = 0.9
+        for (let i = 1; i < k.pts.length; i++) {
+          const a = k.pts[i - 1], b = k.pts[i]
+          const g = still ? 1 : Math.min(1, (now - b.born) / 450)
+          ctx.strokeStyle = `rgba(${tones[2]},${0.45 * life})`
+          ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(a.x + (b.x - a.x) * g, a.y + (b.y - a.y) * g); ctx.stroke()
+        }
+        for (const p of k.pts) {
+          const age = now - p.born, flare = still ? 0 : Math.max(0, 1 - age / 600)
+          ctx.fillStyle = `rgba(${tones[2]},${0.16 * life})`
+          ctx.beginPath(); ctx.arc(p.x, p.y, 7 + flare * 10, 0, 6.283); ctx.fill()
+          ctx.fillStyle = `rgba(255,248,236,${0.95 * life})`
+          ctx.beginPath(); ctx.arc(p.x, p.y, 1.8 + flare * 1.5, 0, 6.283); ctx.fill()
+        }
+        if (k.name) {
+          const cx = k.pts.reduce((v, p) => v + p.x, 0) / k.pts.length, by = Math.max(...k.pts.map((p) => p.y))
+          const born = k.pts[4].born
+          ctx.font = `italic 16px ${serif}, Georgia, serif`
+          ctx.textAlign = "center"
+          ctx.fillStyle = `rgba(${tones[0]},${0.7 * life * Math.min(1, (now - born) / 700)})`
+          ctx.fillText(k.name, cx, Math.min(h - 14, by + 28))
+        }
+      }
       if (still) return
       if (!shoot && --next <= 0) { shoot = { x: w * (0.1 + rnd() * 0.7), y: h * rnd() * 0.4, vx: 7 + rnd() * 4, vy: 2.4 + rnd() * 2, life: 1 }; next = 500 + rnd() * 900 }
       if (shoot) {
@@ -394,7 +448,7 @@ function Stars() {
     window.addEventListener("pointermove", onMove, { passive: true })
     document.documentElement.addEventListener("pointerleave", onLeave)
     return () => {
-      cancelAnimationFrame(frame); window.removeEventListener("resize", resize); window.removeEventListener("xp-warp", onWarp); window.removeEventListener("xp-intro-stars", onIntroStars)
+      cancelAnimationFrame(frame); window.removeEventListener("resize", resize); window.removeEventListener("xp-warp", onWarp); window.removeEventListener("xp-intro-stars", onIntroStars); window.removeEventListener("xp-plant", onPlant)
       window.removeEventListener("pointermove", onMove); document.documentElement.removeEventListener("pointerleave", onLeave)
     }
   }, [])
