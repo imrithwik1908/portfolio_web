@@ -1,6 +1,6 @@
 // Small sounds, all made in the browser with the Web Audio API (no audio files): a soft tick for
-// clicks on links and buttons, a lower, rounder one for clicks on empty space, and the scratch of
-// chalk for the opening's pen strokes. Quiet by design. Off with one switch (remembered), and
+// clicks on links and buttons, a lower, rounder one for clicks on empty space, and the keys of a
+// typewriter for the opening. Quiet by design. Off with one switch (remembered), and
 // silent until the visitor has clicked or pressed a key, because browsers don't allow sound
 // before that.
 
@@ -76,9 +76,9 @@ export function drop() {
   o.stop(t + 0.32)
 }
 
-// Chalk for the opening. Returns a handle that fades everything out at once (for a skip), or null
-// when sound can't play. Times are in milliseconds from now.
-export function chalkboard() {
+// A typewriter for the opening. Returns a handle that fades everything out at once (for a skip),
+// or null when sound can't play. Times are in milliseconds from now.
+export function typewriter() {
   const c = live()
   if (!c) return null
   const out = c.createGain()
@@ -86,72 +86,55 @@ export function chalkboard() {
   const base = c.currentTime
   const at = (ms: number) => base + ms / 1000
 
-  // The pen dragging through the joined word: one continuous scratch that follows the pen's speed
-  // (0 to 1, sampled every few milliseconds), louder and brighter when it's fast and almost silent
-  // where it slows into a turn, with a little jitter at every sample so it's grit, not hiss.
-  const line = (pts: { at: number; v: number }[]) => {
-    if (pts.length < 2) return
-    const t0 = at(pts[0].at), t1 = at(pts[pts.length - 1].at)
+  // A burst of bright noise: the type bar hitting the platen, or the key coming back up.
+  const snap = (t: number, gain: number, freq: number, len: number) => {
     const src = c.createBufferSource()
     src.buffer = noise(c)
-    src.loop = true
     const band = c.createBiquadFilter()
     band.type = "bandpass"
-    band.Q.value = 1.1
-    const low = c.createBiquadFilter()
-    low.type = "highpass"
-    low.frequency.value = 600
-    const g = c.createGain()
-    g.gain.setValueAtTime(0.0001, t0)
-    band.frequency.setValueAtTime(1600, t0)
-    for (const p of pts) {
-      const t = at(p.at), j = 0.65 + Math.random() * 0.7
-      g.gain.linearRampToValueAtTime((0.004 + 0.06 * p.v) * j, t)
-      band.frequency.linearRampToValueAtTime(1400 + 2600 * p.v + Math.random() * 350, t)
-    }
-    g.gain.linearRampToValueAtTime(0.0001, t1 + 0.05)
-    src.connect(band).connect(low).connect(g).connect(out)
-    src.start(t0, Math.random())
-    src.stop(t1 + 0.1)
-  }
-
-  // A short scratch: a corner, or the t's cross.
-  const stroke = (atMs: number, durMs: number) => {
-    const t = at(atMs), d = Math.max(0.025, durMs / 1000)
-    const src = c.createBufferSource()
-    src.buffer = noise(c)
-    src.playbackRate.value = 0.85 + Math.random() * 0.3
-    const band = c.createBiquadFilter()
-    band.type = "bandpass"
-    band.frequency.value = 2600 + Math.random() * 900
-    band.Q.value = 0.9
-    const low = c.createBiquadFilter()
-    low.type = "highpass"
-    low.frequency.value = 700
+    band.frequency.value = freq
+    band.Q.value = 1.4
     const g = c.createGain()
     g.gain.setValueAtTime(0.0001, t)
-    g.gain.exponentialRampToValueAtTime(0.05, t + Math.min(0.02, d / 3))
-    for (let s = t + 0.03; s < t + d - 0.03; s += 0.018 + Math.random() * 0.02) g.gain.linearRampToValueAtTime(0.022 + Math.random() * 0.04, s)
-    g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.04)
-    src.connect(band).connect(low).connect(g).connect(out)
+    g.gain.exponentialRampToValueAtTime(gain, t + 0.002)
+    g.gain.exponentialRampToValueAtTime(0.0001, t + len)
+    src.connect(band).connect(g).connect(out)
     src.start(t, Math.random() * 1.5)
-    src.stop(t + d + 0.06)
+    src.stop(t + len + 0.02)
   }
 
-  // A dot: chalk tapped on, a tiny knock and a crumb of grit.
-  const dot = (atMs: number) => {
-    const t = at(atMs)
+  // One key: the strike (a sharp click over a short, low body thump), then the softer return.
+  // Each key is tuned a little differently, as real ones are.
+  const key = (atMs: number, i: number) => {
+    const t = at(atMs), v = ((i * 37) % 11) / 11
+    snap(t, 0.09, 3200 + v * 1400, 0.035)
     const o = c.createOscillator(), og = c.createGain()
     o.type = "sine"
-    o.frequency.setValueAtTime(190, t)
-    o.frequency.exponentialRampToValueAtTime(90, t + 0.05)
+    o.frequency.setValueAtTime(150 + v * 40, t)
+    o.frequency.exponentialRampToValueAtTime(70, t + 0.06)
     og.gain.setValueAtTime(0.0001, t)
-    og.gain.exponentialRampToValueAtTime(0.06, t + 0.003)
-    og.gain.exponentialRampToValueAtTime(0.0001, t + 0.08)
+    og.gain.exponentialRampToValueAtTime(0.07, t + 0.003)
+    og.gain.exponentialRampToValueAtTime(0.0001, t + 0.09)
     o.connect(og).connect(out)
     o.start(t)
     o.stop(t + 0.1)
-    stroke(atMs, 40)
+    snap(t + 0.07 + v * 0.02, 0.025, 2200 + v * 600, 0.025)
+  }
+
+  // The bell at the end of the line: two bright partials, ringing out.
+  const bell = (atMs: number) => {
+    const t = at(atMs)
+    for (const [f, g0] of [[2093, 0.03], [5230, 0.012]] as const) {
+      const o = c.createOscillator(), g = c.createGain()
+      o.type = "sine"
+      o.frequency.value = f
+      g.gain.setValueAtTime(0.0001, t)
+      g.gain.exponentialRampToValueAtTime(g0, t + 0.004)
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 1.1)
+      o.connect(g).connect(out)
+      o.start(t)
+      o.stop(t + 1.15)
+    }
   }
 
   // The camera's move down into the page: air rising and falling, then a soft, low settle.
@@ -163,12 +146,12 @@ export function chalkboard() {
     const lp = c.createBiquadFilter()
     lp.type = "lowpass"
     lp.Q.value = 0.8
-    lp.frequency.setValueAtTime(260, t)
-    lp.frequency.exponentialRampToValueAtTime(1500, t + d * 0.45)
-    lp.frequency.exponentialRampToValueAtTime(240, t + d)
+    lp.frequency.setValueAtTime(240, t)
+    lp.frequency.exponentialRampToValueAtTime(1300, t + d * 0.45)
+    lp.frequency.exponentialRampToValueAtTime(220, t + d)
     const g = c.createGain()
     g.gain.setValueAtTime(0.0001, t)
-    g.gain.exponentialRampToValueAtTime(0.05, t + d * 0.45)
+    g.gain.exponentialRampToValueAtTime(0.04, t + d * 0.45)
     g.gain.exponentialRampToValueAtTime(0.0001, t + d)
     src.connect(lp).connect(g).connect(out)
     src.start(t)
@@ -186,9 +169,8 @@ export function chalkboard() {
   }
 
   return {
-    line,
-    stroke,
-    dot,
+    key,
+    bell,
     whoosh,
     stop: () => {
       const t = c.currentTime

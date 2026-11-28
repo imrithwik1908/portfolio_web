@@ -35,13 +35,13 @@ export function CommandMenu() {
     { group: "Actions", label: "Open my résumé", hint: "Read it here, or print", run: openResume },
     { group: "Actions", label: "Download my résumé", hint: "One-page PDF, ATS-friendly", run: () => { const a = document.createElement("a"); a.href = RESUME_PDF; a.download = ""; a.click() } },
     { group: "Actions", label: "Copy my email", hint: EMAIL, run: () => { navigator.clipboard?.writeText(EMAIL).then(() => toast("Email copied."), () => { window.location.href = `mailto:${EMAIL}` }) } },
-    { group: "Actions", label: "Watch the intro again", hint: "My name, written in, with sound", run: () => {
+    { group: "Actions", label: "Watch the intro again", hint: "My name, typed in, with sound", run: () => {
       // played in place (no reload), so this click also lets the chalk be heard
       const replay = () => { window.scrollTo(0, 0); window.dispatchEvent(new Event("xp:replay")) }
       if (window.location.pathname === "/") window.setTimeout(replay, 250)
       else { router.push("/"); window.setTimeout(replay, 900) }
     } },
-    { group: "Actions", label: sound ? "Turn sound off" : "Turn sound on", hint: "Clicks, and chalk in the intro", run: () => setSound(!sound) },
+    { group: "Actions", label: sound ? "Turn sound off" : "Turn sound on", hint: "Clicks, and keys in the intro", run: () => setSound(!sound) },
     { group: "Actions", label: "Change colours", hint: "Amber, Nebula, Aurora, Mars", run: () => document.querySelector<HTMLButtonElement>(".xp-swatch")?.click() },
     ...projects.map((p) => ({ group: "Projects", label: p.title, hint: p.eyebrow, run: () => router.push(`/projects/${p.slug}`) })),
     { group: "Projects", label: "All projects", run: () => router.push("/projects") },
